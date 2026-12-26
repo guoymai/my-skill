@@ -56,6 +56,8 @@ cshare version
 - 状态：`pending` → `running` → `done` / `failed` / `timeout` / `canceled` / `lost`。
   带 `--retry` 时失败/超时的任务会先回到 `pending`（看板显示「重试中」），重试次数用尽后才进入 `failed` / `timeout`。
 - 调度 FIFO，按匹配池的在线节点空闲槽位派发；每个 agent 槽位一次只跑一个任务。
+  Pull 是节点主动拉取；v0.8.6 起 `Pull` 按 `运行数/槽位` 做负载均衡（`shouldDeferLocked`）：若另一个在线（心跳 ≤10s）、池匹配、有空槽、未在升级且本次任务未被 `failedOnNode` 跳过的节点利用率更低（或相等且 `Name+ID` 更小），本节点先跳过该任务并等待广播唤醒，避免一台机器抢走整批任务。
+  **单任务仍是单节点原子执行**——跨机并行靠 `--items` 切片或多批次并发；`--pool` 写成精确 `os-arch` 时其它池节点不会参与。
 - **任务工作目录 `runs/<taskID>` 在任务结束（成功/失败/超时/取消）后立即删除**；要拿回产物，必须在提交时写 `--artifact`，并在本地加 `--collect`。
   节点上的 `~/.cshare/agent/runs/` 事后查不到已完成任务的产物；看板/接口里能看到产物文件名列表，但文件本体只在回收时下载。
 - 产物上限：单文件 ≤ 256 MB、单任务合计 ≤ 512 MB、master 单产物 zip ≤ 512 MB。超限会报 `artifacts exceed ...` 并带在任务错误里。
