@@ -96,6 +96,14 @@ go list ./... > .cshare/items.txt
   - 项目 `engines`/`volta` 等要求较新 Node（如 26.x）而节点预装是 24.x 时，直接加 `--env node@26`，不要手工在任务里装 Node。
   - 任务协议字段为 `TaskSpec.Pkgs`（json `pkgs`）。详见 `references/cshare-usage.md`。
 
+**C2. 大仓（pnpm 单仓等）跨机准备要点**
+
+- 任务目录 `runs/<taskID>` 结束即删、`node_modules` 默认不同步且代码包压缩上限 512 MB：大仓依赖**不能装在任务目录里**。做法：每台节点准备一个持久工作区（例：`~/.cshare/agent/t4-ws`），每个节点跑一次任务把同步包拷进去并 `pnpm install --frozen-lockfile --ignore-scripts`；之后构建任务用一个小 runner 脚本（随任务同步）`chdir` 到持久目录 `pnpm --filter ./apps/x run build`，只把 `dist` 拷回任务 cwd，再用 `--artifact` + `--collect` 回收。
+- 便携环境 `--env node@26` 首次任务会自动下载缓存 node/npm；pnpm 需自己装进该便携环境（任务里 `npm install -g pnpm@<packageManager版本> --registry=https://registry.npmmirror.com`），装在 `<workdir>/envs/node-26.15.1` 里可持久复用。
+- **Windows 节点**（实测 v0.8.8）：`os.Symlink` 报 `The handle is invalid`，同步包里的软链已自动解引用拷贝；`pnpm install` 报 `Failed to create symlink ... 句柄无效` 时在持久工作区的 `pnpm-workspace.yaml` 加 `nodeLinker: hoisted`（`.npmrc` 不生效）+ 可加 `packageImportMethod: hardlink`（同盘时快很多）。首次装 2200+ 包/4~5GB 可能很慢（实测十几到几十分钟，`--timeout` 给足如 3600~5400s，`--wait=false`，别中途 kill 重来）。
+- registry：国内节点 `registry.npmmirror.com` 明显快但可能缺包（实测 `gt-12.0.0.tgz` 404），失败就换 `https://registry.npmjs.org`；已下载内容在 pnpm store 里重跑 `downloaded 0`。
+- 切片粒度按包脚本：如 T4 只有 `apps/web`（vp build）与 `apps/docs`（blume build）有 `build` 脚本，`--items` 两项就能让两台机器并行（web ~25-30s / docs ~110s，docs 慢在等 fonts.google.com 超时）。
+
 **D. 同步与排除（`--sync` 打包规则）**
 
 - 默认排除：`.git .hg .svn .idea .vscode .cshare node_modules .venv venv __pycache__ .DS_Store`。

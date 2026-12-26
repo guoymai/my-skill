@@ -68,6 +68,9 @@ cshare version
   另有 `--exclude PAT` 与根目录 `.cshareignore`。超限报错会列出占用最大的前 5 个顶层目录。
   bundle 在 master 按内容哈希（sha256 前 12 位）缓存，相同目录重复提交不会重复上传。
 - 排除的 `node_modules`/`.venv` 等不会上传，远程任务需要时在任务内安装依赖，或投本机池/本地执行。
+- 大仓（pnpm 单仓等）多机依赖：`runs/<taskID>` 结束即删，先在每台节点准备持久工作区（如 `~/.cshare/agent/<proj>-ws`）安装依赖；构建任务用随包同步的跨平台 runner 脚本 `chdir` 进去构建，仅把 `dist` 拷回任务 cwd 供 `--artifact` 回收。
+  - Windows：同步包内软链会自动解引用为副本（v0.8.8+）；`pnpm` 不能建 symlink 时在 `pnpm-workspace.yaml` 设 `nodeLinker: hoisted` + `packageImportMethod: hardlink`；首次全仓安装可能很慢，`--timeout` 给 3600~5400s。
+  - `registry.npmmirror.com` 缺包时换 `https://registry.npmjs.org`；`--env node@26` 的便携环境内可 `npm install -g pnpm@<版本>` 持久安装 pnpm。
 - 超时会杀掉进程树；节点静默 60s 后，运行中任务默认重新入队一次（带 `--retry N` 时总尝试次数上限 `1 + N`），再次失联标 `lost`。
 - `cshare cancel <job-id>` 只取消仍处于 `pending` 的子任务；**正在 `running` 的任务会继续跑完**（可等其结束或靠 `--timeout` 杀进程树）。
 - 本机 worker 的启用槽位由看板「本机算力」勾选控制（`POST /api/local/resources`，仅本机请求可改；持久化在 `<data>/local_resources.json`）；`--worker=false` 关闭内嵌 worker。
