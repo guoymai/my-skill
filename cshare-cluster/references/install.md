@@ -11,7 +11,9 @@
 | macOS Apple Silicon | `dist/cshare-darwin-arm64` |
 | macOS Intel | `dist/cshare-darwin-amd64` |
 | Windows x64 | `dist/cshare-windows-amd64.exe`（安装包 `cshare-windows-setup.exe`） |
-| Linux x64 | `dist/cshare-linux-amd64` |
+| Linux x64 / arm64 | `dist/cshare-linux-amd64` / `dist/cshare-linux-arm64` |
+
+`dist/manifest.json` 记录版本、commit、构建时间与每个平台的 sha256/大小，供自升级使用。
 
 ```bash
 git clone https://github.com/guoymai/cshare.git
@@ -51,23 +53,46 @@ cshare version
 ```
 
 预检脚本会依次查找：`$CSHARE_BIN` → `PATH` 中的 `cshare` → `~/.local/bin/cshare` →
-`~/Applications/cshare-topbar.app/Contents/Resources/cshare` →
-`~/Applications/cshare.app/Contents/MacOS/cshare` → `/Applications/cshare.app/Contents/MacOS/cshare`。
+`~/Applications/cshare-topbar.app/Contents/Resources/cshare` → `~/Applications/cshare.app/Contents/MacOS/cshare` →
+`/Applications/cshare-topbar.app/Contents/Resources/cshare` → `/Applications/cshare.app/Contents/MacOS/cshare`。
 
 ## 5. 从源码构建 dist（可选，需要 Go 1.22+）
 
 ```bash
 export CGO_ENABLED=0
 export GOPROXY=https://goproxy.cn,direct   # 国内网络建议
-./build.sh                                  # 产出 dist/ 下四平台二进制
+./build.sh                                  # 产出 dist/ 下五平台二进制 + dist/manifest.json
+cp dist/cshare-windows-amd64.exe dist/cshare-cli.exe   # Windows 节点/面板使用的文件名
+./macapp/build.sh                           # macOS 菜单栏 app（需要 Xcode 命令行工具）
+# Windows 管理面板/安装包需在 Windows 上执行：.\winapp\build.ps1
 ```
 
-## 6. 常用验证
+版本号由 `CSHARE_VERSION` 注入（默认见 `build.sh`），同时 `internal/proto/proto.go` 的 `Version` 默认值要一起改；
+`build.sh` 通过 ldflags 注入 `Version`/`Commit`/`BuildTime` 并生成 `dist/manifest.json`。
+
+## 6. 多平台自升级（升级后自动清理旧备份）
+
+```bash
+cshare upgrade --check                    # 查看已发布版本、缓存二进制、各节点版本与升级状态
+cshare upgrade --from-dir dist            # 发布 dist 并升级所有在线节点（默认等 3 分钟）
+cshare upgrade --from-dir dist --node <节点名> --force --wait   # 只升/重试指定节点
+cshare upgrade --from-dir dist --publish-only                   # 只发布不下发
+```
+
+- 节点在 `running == 0`（没有运行中的任务）时才应用升级：Unix 原子替换并 `syscall.Exec`（PID 不变，app 包内会重新签名）；
+  Windows 由管理面板（`CSHARE_PANEL=1` + `<exe>.upgrade` 标记）在 CLI 退出后自动重启。
+- 升级成功后新进程会删除 `<workdir>/upgrade` 下的旧 `.bak`/临时文件/`pending.json` 并记录日志；leader 自己最后升级；
+  节点版本高于 leader 上缓存的旧清单时不会误降级（确需降级用 `--force`）。
+- 升级清单只存在接收发布的 leader 磁盘上；leader 切换后如果 `--check` 显示已发布版本偏旧，重新执行 `cshare upgrade --from-dir dist --publish-only` 同步即可。
+- 新装机器的 Windows 安装包可能不是最新版本，首次启动后执行一次 `cshare upgrade --from-dir dist`（或等已有节点升级时同步升级）即可。
+
+## 7. 常用验证
 
 ```bash
 cshare version
 cshare status            # 节点、槽位、任务统计
 cshare nodes
+cshare upgrade --check   # 节点版本与升级状态
 curl -s http://127.0.0.1:7979/api/health
 bash <skill-dir>/scripts/preflight.sh
 ```

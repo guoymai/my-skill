@@ -1,5 +1,5 @@
 #!/bin/bash
-# Preflight for cshare-build: locate the CLI, probe the LAN cluster, report the host pool.
+# Preflight for cshare-cluster: locate the CLI, probe the LAN cluster, report the host pool.
 # Exit 0 when a usable master with at least one online node is reachable; exit 2 otherwise.
 # Output is key=value lines for easy parsing by an agent.
 
@@ -15,6 +15,7 @@ find_cli() {
     "$HOME/.local/bin/cshare" \
     "$HOME/Applications/cshare-topbar.app/Contents/Resources/cshare" \
     "$HOME/Applications/cshare.app/Contents/MacOS/cshare" \
+    "/Applications/cshare-topbar.app/Contents/Resources/cshare" \
     "/Applications/cshare.app/Contents/MacOS/cshare"; do
     if [ -n "$cand" ] && [ -x "$cand" ]; then
       printf '%s\n' "$cand"; return 0
@@ -46,6 +47,7 @@ if [ -z "$CLI" ]; then
 fi
 echo "CLI_FOUND=1"
 echo "CLI=$CLI"
+echo "CLI_VERSION=$("$CLI" version 2>/dev/null | head -1 | awk '{print $2}')"
 
 STATUS_JSON="$("$CLI" status --json 2>/dev/null)" || STATUS_JSON=""
 if [ -z "$STATUS_JSON" ]; then
@@ -59,17 +61,25 @@ if command -v python3 >/dev/null 2>&1; then
 import json, sys
 try:
     d = json.load(sys.stdin)
-except Exception as e:
+except Exception:
     print("REASON=invalid state json"); sys.exit(0)
 nodes = d.get("nodes") or []
 st = d.get("stats") or {}
+now = int(d.get("now") or 0)
+# NodeOnlineWindowMS in the master is 30s; only count nodes with a recent heartbeat.
+online_window = 30000
 pools = {}
+online = 0
 for n in nodes:
-    if n.get("last_seen", 0) and n.get("pool"):
-        pools.setdefault(n["pool"], 0)
-        pools[n["pool"]] += int(n.get("slots", 0))
+    last = int(n.get("last_seen") or 0)
+    if not last or not n.get("pool"):
+        continue
+    if now and now - last > online_window:
+        continue
+    online += 1
+    pools[n["pool"]] = pools.get(n["pool"], 0) + int(n.get("slots") or 0)
 print("VERSION=" + str(d.get("version", "")))
-print("ONLINE_NODES=" + str(st.get("online_nodes", 0)))
+print("ONLINE_NODES=" + str(st.get("online_nodes", online)))
 print("TOTAL_SLOTS=" + str(st.get("total_slots", 0)))
 print("RUNNING=" + str(st.get("running", 0)))
 print("PENDING=" + str(st.get("pending", 0)))

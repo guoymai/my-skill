@@ -7,7 +7,7 @@
 | Skill | 说明 |
 | --- | --- |
 | [app-control-api](app-control-api/SKILL.md) | 给任意项目加一套「控制接口」——本机 HTTP 控制 API + 网页控制台，让外部脚本或 AI 能查询状态、执行动作、截图、读增量日志并拿回结果。含 XDesk 实现案例、各平台代码骨架（Android / Electron / Python / Web / CLI / Playwright）与给其他 AI 的提示词模板 |
-| [cshare-cluster](cshare-cluster/SKILL.md) | 用局域网内的 cshare 算力集群（多台 Mac/Windows/Linux 的 CPU 池）来编译、构建、跑测试或批量任务：自动发现集群、按编译单元/测试包切片并行、打包代码与回收产物、便携环境包（node/python/zig）、看板与 HTTP API。含预检脚本、参数/协议参考、安装部署与给其他 AI 的提示词模板 |
+| [cshare-cluster](cshare-cluster/SKILL.md) | 用局域网内的 cshare 算力集群（多台 Mac/Windows/Linux 的 CPU 池）来编译、构建、跑测试或批量任务：自动发现集群、按编译单元/测试包切片并行、同步排除（`.cshareignore`/`--exclude`）与产物回收、便携环境包（node@20–26/python/zig）、失败自动重试换节点（`--retry`/`cshare retry`）、多平台自升级（`cshare upgrade`）、看板与 HTTP API。含预检脚本、参数/协议参考、安装部署与给其他 AI 的提示词模板 |
 
 ## 安装
 
