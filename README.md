@@ -7,6 +7,7 @@
 | Skill | 说明 |
 | --- | --- |
 | [app-control-api](app-control-api/SKILL.md) | 给任意项目加一套「控制接口」——本机 HTTP 控制 API + 网页控制台，让外部脚本或 AI 能查询状态、执行动作、截图、读增量日志并拿回结果。含 XDesk 实现案例、各平台代码骨架（Android / Electron / Python / Web / CLI / Playwright）与给其他 AI 的提示词模板 |
+| [cshare-cluster](cshare-cluster/SKILL.md) | 用局域网内的 cshare 算力集群（多台 Mac/Windows/Linux 的 CPU 池）来编译、构建、跑测试或批量任务：自动发现集群、按编译单元/测试包切片并行、打包代码与回收产物、便携环境包（node/python/zig）、看板与 HTTP API。含预检脚本、参数/协议参考、安装部署与给其他 AI 的提示词模板 |
 
 ## 安装
 
@@ -42,10 +43,18 @@ cp -R app-control-api <你的项目>/.claude/skills/
 
 ```
 my-skill/
-└── app-control-api/
+├── app-control-api/
+│   ├── SKILL.md
+│   └── references/
+│       ├── xdesk-case-study.md      # XDesk 控制接口实现拆解
+│       ├── platform-recipes.md      # 各平台实现骨架 + 网页控制台最小模板
+│       └── prompt-template.md       # 给不支持 skill 的 AI 的提示词
+└── cshare-cluster/
     ├── SKILL.md
+    ├── scripts/
+    │   └── preflight.sh             # 预检：定位 cshare CLI、探测集群、报告各池槽位
     └── references/
-        ├── xdesk-case-study.md      # XDesk 控制接口实现拆解
-        ├── platform-recipes.md      # 各平台实现骨架 + 网页控制台最小模板
+        ├── cshare-usage.md          # 命令/参数/任务生命周期/看板 HTTP API/环境管理
+        ├── install.md               # 获取二进制、master 部署、桌面应用、从源码构建
         └── prompt-template.md       # 给不支持 skill 的 AI 的提示词
 ```
